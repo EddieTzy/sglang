@@ -810,6 +810,11 @@ pub struct MetricsConfig {
     pub bucket_e2e_request_latency: Option<Vec<f64>>,
     pub bucket_prompt_tokens: Option<Vec<f64>>,
     pub bucket_generation_tokens: Option<Vec<f64>>,
+    /// Whether the offset-0 Rust listener mounts `/metrics`. Defaults to `true`
+    /// (unset `--metrics-server-port`); set to `false` when `--metrics-server-port`
+    /// serves `/metrics` from the Python parent while Rust listeners keep flushing
+    /// frontend samples into `multiproc_dir`.
+    pub mount_metrics_route: bool,
 }
 
 #[pyo3::pymethods]
@@ -824,6 +829,7 @@ impl MetricsConfig {
         bucket_e2e_request_latency,
         bucket_prompt_tokens,
         bucket_generation_tokens,
+        mount_metrics_route = true,
     ))]
     #[allow(clippy::too_many_arguments)]
     fn py_new(
@@ -835,6 +841,7 @@ impl MetricsConfig {
         bucket_e2e_request_latency: Option<Vec<f64>>,
         bucket_prompt_tokens: Option<Vec<f64>>,
         bucket_generation_tokens: Option<Vec<f64>>,
+        mount_metrics_route: bool,
     ) -> Self {
         Self {
             multiproc_dir,
@@ -845,8 +852,23 @@ impl MetricsConfig {
             bucket_e2e_request_latency,
             bucket_prompt_tokens,
             bucket_generation_tokens,
+            mount_metrics_route,
         }
     }
+}
+
+/// Whether a Rust listener at `port_offset` mounts `/metrics`.
+///
+/// Only the offset-0 listener serves the node's `/metrics` directory, and only
+/// when `MetricsConfig::mount_metrics_route` is `true` (unset
+/// `--metrics-server-port`). Offset listeners and listeners running alongside
+/// a dedicated `--metrics-server-port` skip the route while still flushing
+/// frontend samples into `multiproc_dir`.
+pub(crate) fn should_mount_metrics_listener(
+    port_offset: Option<u16>,
+    metrics: Option<&MetricsConfig>,
+) -> bool {
+    port_offset.unwrap_or(0) == 0 && metrics.is_none_or(|m| m.mount_metrics_route)
 }
 
 #[cfg(test)]
@@ -862,6 +884,7 @@ impl MetricsConfig {
             bucket_e2e_request_latency: None,
             bucket_prompt_tokens: None,
             bucket_generation_tokens: None,
+            mount_metrics_route: true,
         }
     }
 }
