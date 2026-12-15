@@ -1009,16 +1009,12 @@ class TestDecodePreallocationTakesItsStateSlots(CustomTestCase):
                         queue = self._queue(allocator)
                         slots = queue._pending_state_slots(req)
                         self.assertEqual(slots, 1)
-                        budgets = dict(
-                            full_allocatable_tokens=10**9,
-                            window_allocatable_tokens=None,
+                        alone = allocator.admits(
+                            token_demand(allocator, tokens, tokens), evictable={}
                         )
-                        alone = queue._prealloc_reservation_fits(
-                            token_demand(allocator, tokens, tokens), **budgets
-                        )
-                        if not queue._prealloc_reservation_fits(
+                        if not allocator.admits(
                             token_demand(allocator, tokens, tokens, state_slots=slots),
-                            **budgets,
+                            evictable={},
                         ):
                             split_admits += alone
                             continue

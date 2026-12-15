@@ -1918,19 +1918,14 @@ class TestDeclaredParts(CustomTestCase):
         self.assertFalse(a.admits(KVDemand(400, demand_windows(a, 400, 400))))
         full_budget = largest_take(a, a.full_attn_allocator.sub_pool_name)
         swa_budget = a.conserve_swa_available_size()
-        # Over a shared memory the budgets count from zero: holding nothing
-        # back, the request fits.
+        # Holding nothing back, the request fits.
         self.assertTrue(
-            a.prealloc_fits(
-                token_demand(a, 400, 16),
-                evictable=evictable_by_sub_pool(cache, a),
-                full_budget_tokens=0,
-                window_budget_tokens={a.target_window_pool(): 0},
+            a.admits(
+                token_demand(a, 400, 16), evictable=evictable_by_sub_pool(cache, a)
             )
         )
-        # Pending requests and decode headroom are deducted from these budgets.
-        # They must still be charged to the joint byte demand, not just compared
-        # with this request's individual token counts.
+        # Pending requests and decode headroom are charged to the joint byte
+        # demand, not just compared with this request's individual token counts.
         self.assertFalse(
             a.admits(KVDemand(full_budget, demand_windows(a, full_budget, 16)))
         )
@@ -1941,14 +1936,18 @@ class TestDeclaredParts(CustomTestCase):
             (0, swa_budget - 15, False),
         ):
             with self.subTest(full_reserved=full_reserved, swa_reserved=swa_reserved):
+                held = token_demand(
+                    a,
+                    400 + full_reserved,
+                    16 + swa_reserved,
+                    windows={
+                        name: 400
+                        for name in a.window_pool_names()
+                        if name != a.target_window_pool()
+                    },
+                )
                 self.assertEqual(
-                    a.prealloc_fits(
-                        token_demand(a, 400, 16),
-                        evictable=evictable_by_sub_pool(cache, a),
-                        full_budget_tokens=-full_reserved,
-                        window_budget_tokens={a.target_window_pool(): -swa_reserved},
-                    ),
-                    fits,
+                    a.admits(held, evictable=evictable_by_sub_pool(cache, a)), fits
                 )
         self.assertIsNone(reclaim_for_prealloc(cache, a, token_demand(a, 400, 16)))
         self.assertTrue(a.ensure_capacity(token_demand(a, 400, 16)))
@@ -2506,14 +2505,11 @@ class TestDeclaredParts(CustomTestCase):
             (need - 1, swa_budget),
             (full_budget, need - 1),
         ):
+            # A pass's budget holds back the rest for other requests.
+            pending = create_prefill_budget(a, cache)
+            pending.commit(KVDemand(full_budget - full, {target: swa_budget - swa}))
             self.assertEqual(
-                queue._prealloc_reservation_fits(
-                    token_demand(a, need, need),
-                    # Counted from zero: what each budget holds back.
-                    full_allocatable_tokens=full - full_budget,
-                    window_allocatable_tokens={target: swa - swa_budget},
-                ),
-                jointly(full, swa),
+                pending.admits(token_demand(a, need, need)), jointly(full, swa)
             )
         self.assertTrue(jointly(full_budget, swa_budget))
         self.assertIsNone(

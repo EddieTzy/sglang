@@ -151,17 +151,11 @@ class TestEveryWindowBudget(CustomTestCase):
         return storage.allocator
 
     def _fits(self, allocator, held_back):
-        """A one-page request beside what each window's budget holds back
-        (a pool sharing memory counts its budgets from zero)."""
+        """A one-page request beside what each window's budget holds back."""
         page = allocator.page_size
         names = allocator.window_pool_names()
-        demand = KVDemand(page, dict.fromkeys(names, page), 0)
-        return allocator.prealloc_fits(
-            demand,
-            evictable={},
-            full_budget_tokens=0,
-            window_budget_tokens={name: -tokens for name, tokens in held_back.items()},
-        )
+        windows = {name: page + held_back.get(name, 0) for name in names}
+        return allocator.admits(KVDemand(page, windows, 0), evictable={})
 
     def _room(self, allocator, window):
         """The most tokens ``window`` can hold back beside the request."""
@@ -229,15 +223,6 @@ class TestSharedBytesServeEitherSide(CustomTestCase):
         # More owner tokens than evicting the owner's own entries frees.
         demand = KVDemand(held + held // 2, {window: 4}, 0)
         self.assertTrue(allocator.admits(demand, evictable=evictable))
-        # Budgets holding nothing back (counted from zero) admit it too.
-        self.assertTrue(
-            allocator.prealloc_fits(
-                demand,
-                evictable=evictable,
-                full_budget_tokens=0,
-                window_budget_tokens={window: 0},
-            )
-        )
 
 
 class TestRunnerAddressesEveryWindow(CustomTestCase):

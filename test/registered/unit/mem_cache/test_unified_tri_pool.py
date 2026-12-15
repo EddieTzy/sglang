@@ -1554,45 +1554,33 @@ class TestPreallocIsPricedOnTheSharedGrid(_PoolTestCase):
         self.assertTrue(allocator.units_fit({owner: full_demand // 4}))
         self.assertTrue(allocator.units_fit({window: swa_demand // 4}))
         # ... yet the two draw on the same bytes, so the grid refuses the pair,
-        # with budgets holding nothing back (counted from zero).
+        # and so does admission.
         self.assertFalse(
             allocator.ensure_capacity(token_demand(allocator, full_demand, swa_demand))
         )
         self.assertFalse(
-            allocator.prealloc_fits(
+            allocator.admits(
                 token_demand(allocator, full_demand, swa_demand),
                 evictable=evictable_by_sub_pool(self._empty_tree(), allocator),
-                full_budget_tokens=0,
-                window_budget_tokens={allocator.target_window_pool(): 0},
             )
         )
 
     def test_the_scheduler_budget_still_binds(self):
-        # Over a shared memory decode budgets count from zero: minus the tokens held
-        # back for running requests, charged beside the request on both sides at once.
+        # What a budget holds back for running requests is charged beside the
+        # request on both sides at once.
         _, allocator, _, _ = self._build()
         page_size = allocator.page_size
         owner, (window,), _ = allocator.sub_pool_roles()
         evictable = evictable_by_sub_pool(self._empty_tree(), allocator)
-        request = token_demand(allocator, page_size, page_size)
 
         def fits(full_held, window_held):
-            return allocator.prealloc_fits(
-                request,
+            return allocator.admits(
+                token_demand(allocator, page_size + full_held, page_size + window_held),
                 evictable=evictable,
-                full_budget_tokens=-full_held,
-                window_budget_tokens={allocator.target_window_pool(): -window_held},
             )
 
         held = 2 * page_size
         self.assertTrue(fits(held, held))
-        self.assertEqual(
-            fits(held, held),
-            allocator.admits(
-                token_demand(allocator, page_size + held, page_size + held),
-                evictable=evictable,
-            ),
-        )
         # Holding back each side's whole room alone at once leaves no shared
         # bytes for the request.
         self.assertFalse(
