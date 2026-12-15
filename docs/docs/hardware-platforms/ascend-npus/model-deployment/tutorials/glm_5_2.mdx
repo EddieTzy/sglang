@@ -154,7 +154,7 @@ python3 -m sglang.launch_server \
     --disable-shared-experts-fusion \
     --chunked-prefill-size 512 --max-running-requests 16 \
     --context-length 8192 --mem-fraction-static 0.82 \
-    --disable-cuda-graph --host 0.0.0.0 --port 30000
+    --disable-prefill-cuda-graph --disable-decode-cuda-graph --host 0.0.0.0 --port 30000
 ```
 
 This is a validation recipe, not a measured performance recommendation. Select
@@ -237,7 +237,7 @@ python3 -m sglang.launch_server \
   --tp-size 8 --ep-size 8 \
   --moe-a2a-backend ascend_fuseep --fuseep-mode 3 \
   --disable-shared-experts-fusion \
-  --chunked-prefill-size 8192 --disable-cuda-graph
+  --chunked-prefill-size 8192 --disable-prefill-cuda-graph --disable-decode-cuda-graph
 ```
 
 This is an eager validation starting point, not an established model-support or

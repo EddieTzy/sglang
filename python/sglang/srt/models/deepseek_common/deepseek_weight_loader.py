@@ -72,7 +72,6 @@ from sglang.srt.models.deepseek_common.utils import (
     fuse_qkv_a_proj_tensors,
     is_wint4afp8_or_wint4a16_config,
 )
-from sglang.srt.models.utils import bind_or_assign
 from sglang.srt.runtime_context import get_exec
 from sglang.srt.utils import log_info_on_rank0
 from sglang.srt.utils.aiter import use_aiter_gfx95
