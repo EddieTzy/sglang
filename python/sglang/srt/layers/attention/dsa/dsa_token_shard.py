@@ -95,6 +95,11 @@ def get_dsa_token_shard_plan(
     Extend only: decode is already fast under graph capture. Every refusal is
     logged once, because a silent refusal looks the same as the feature running.
     """
+    # The graph fixes the query layout at capture; replay padding can
+    # otherwise make the eager attention break reject that layout.
+    if is_in_prefill_graph_scope():
+        print_info_once("DSA token-shard is off: prefill graph uses full queries")
+        return None
     cached = getattr(forward_batch, "npu_dsa_token_shard_plan", _MISSING)
     if cached is not _MISSING:
         return cached
